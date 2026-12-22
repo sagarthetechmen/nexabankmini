@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Screens read and change data only through `useBank()` (`src/components/bank/bank-provider.tsx`); a backend replaces the bodies of its actions, not the screens. Why: the owner wants the backend added without rebuilding the interface.
+- Money rules (amount checks, balance changes, totals) live as pure functions in `src/lib/bank/logic.ts` with tests in `src/test/bank-logic.test.ts`. Why: the same rules must hold in the UI and in any backend.
+- Signed-in pages live under `src/routes/_authenticated/`; `/` is the sign-in page. Why: one guard for every banking screen.
+- Currency and locale come from `src/lib/bank/config.ts`; format with `src/lib/bank/format.ts`, never inline. Why: one place to change how money is shown.
