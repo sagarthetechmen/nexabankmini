@@ -21,7 +21,7 @@ export interface Account {
   branch: string;
   /** ISO timestamp */
   openedAt: string;
-  status: "active";
+  status: "active" | "frozen" | "closed";
   balance: number;
 }
 
@@ -39,4 +39,9 @@ export interface MoveMoneyInput {
   amount: number;
   method: string;
   note: string;
+}
+
+/** What a deposit or withdrawal needs: the details plus the 4-digit transaction PIN. */
+export interface SecureMoveInput extends MoveMoneyInput {
+  pin: string;
 }

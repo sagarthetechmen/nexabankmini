@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Loader2 } from "lucide-react";
-import { useEffect } from "react";
+import { ArrowRight, Loader2, MailCheck } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -34,7 +34,8 @@ export const Route = createFileRoute("/register")({
 });
 
 function RegisterPage() {
-  const { user, signUp } = useBank();
+  const { status, signUp } = useBank();
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const navigate = useNavigate();
   const {
     register,
@@ -46,23 +47,32 @@ function RegisterPage() {
   });
 
   useEffect(() => {
-    if (user) void navigate({ to: "/dashboard", replace: true });
-  }, [user, navigate]);
+    if (status === "signedIn") void navigate({ to: "/dashboard", replace: true });
+  }, [status, navigate]);
 
   async function onSubmit(values: RegisterValues) {
     try {
-      await signUp(values);
+      const result = await signUp(values);
+      if (result.needsEmailConfirmation) {
+        setSentTo(values.email.trim());
+        return;
+      }
       toast.success("Account created", { description: "Welcome to NEXBANK." });
-    } catch {
-      toast.error("Couldn't create your account", { description: "Please try again." });
+    } catch (cause) {
+      toast.error("Couldn't create your account", {
+        description: cause instanceof Error ? cause.message : "Please try again.",
+      });
     }
   }
 
   return (
     <AuthShell
-      title="Open your account"
-      subtitle="It takes less than a minute to get started."
-      note="Preview mode: new accounts start empty and last until you close or refresh this page."
+      title={sentTo ? "Check your inbox" : "Open your account"}
+      subtitle={
+        sentTo
+          ? "Confirm your email to finish opening your account."
+          : "It takes less than a minute to get started."
+      }
       footer={
         <>
           Already have an account?{" "}
@@ -72,59 +82,73 @@ function RegisterPage() {
         </>
       }
     >
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
-        <FormField id="fullName" label="Full name" error={errors.fullName?.message}>
-          <Input
-            id="fullName"
-            autoComplete="name"
-            placeholder="Your full name"
-            aria-invalid={errors.fullName ? true : undefined}
-            {...register("fullName")}
-          />
-        </FormField>
-        <FormField id="email" label="Email" error={errors.email?.message}>
-          <Input
-            id="email"
-            type="email"
-            autoComplete="email"
-            placeholder="you@example.com"
-            aria-invalid={errors.email ? true : undefined}
-            {...register("email")}
-          />
-        </FormField>
-        <FormField
-          id="password"
-          label="Password"
-          error={errors.password?.message}
-          hint="At least 8 characters, with a letter and a number."
-        >
-          <PasswordInput
+      {sentTo ? (
+        <div className="panel flex items-start gap-4 p-5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-success/15 text-success">
+            <MailCheck className="size-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">Confirmation link sent</p>
+            <p className="mt-1 text-sm break-words text-muted-foreground">
+              We emailed a link to {sentTo}. Open it to confirm your email, then sign in.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+          <FormField id="fullName" label="Full name" error={errors.fullName?.message}>
+            <Input
+              id="fullName"
+              autoComplete="name"
+              placeholder="Your full name"
+              aria-invalid={errors.fullName ? true : undefined}
+              {...register("fullName")}
+            />
+          </FormField>
+          <FormField id="email" label="Email" error={errors.email?.message}>
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              aria-invalid={errors.email ? true : undefined}
+              {...register("email")}
+            />
+          </FormField>
+          <FormField
             id="password"
-            autoComplete="new-password"
-            placeholder="Create a password"
-            aria-invalid={errors.password ? true : undefined}
-            {...register("password")}
-          />
-        </FormField>
-        <FormField
-          id="confirmPassword"
-          label="Confirm password"
-          error={errors.confirmPassword?.message}
-        >
-          <PasswordInput
+            label="Password"
+            error={errors.password?.message}
+            hint="At least 8 characters, with a letter and a number."
+          >
+            <PasswordInput
+              id="password"
+              autoComplete="new-password"
+              placeholder="Create a password"
+              aria-invalid={errors.password ? true : undefined}
+              {...register("password")}
+            />
+          </FormField>
+          <FormField
             id="confirmPassword"
-            autoComplete="new-password"
-            placeholder="Re-enter your password"
-            aria-invalid={errors.confirmPassword ? true : undefined}
-            {...register("confirmPassword")}
-          />
-        </FormField>
-        <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
-          {isSubmitting ? <Loader2 className="animate-spin" /> : null}
-          {isSubmitting ? "Creating account…" : "Create account"}
-          {!isSubmitting && <ArrowRight />}
-        </Button>
-      </form>
+            label="Confirm password"
+            error={errors.confirmPassword?.message}
+          >
+            <PasswordInput
+              id="confirmPassword"
+              autoComplete="new-password"
+              placeholder="Re-enter your password"
+              aria-invalid={errors.confirmPassword ? true : undefined}
+              {...register("confirmPassword")}
+            />
+          </FormField>
+          <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
+            {isSubmitting ? <Loader2 className="animate-spin" /> : null}
+            {isSubmitting ? "Creating account…" : "Create account"}
+            {!isSubmitting && <ArrowRight />}
+          </Button>
+        </form>
+      )}
     </AuthShell>
   );
 }

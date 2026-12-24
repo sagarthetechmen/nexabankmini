@@ -44,7 +44,13 @@ export function TypeLabel({ type }: { type: TransactionType }) {
   return <>{type === "deposit" ? "Deposit" : "Withdrawal"}</>;
 }
 
-export function Amount({ transaction, className }: { transaction: Transaction; className?: string }) {
+export function Amount({
+  transaction,
+  className,
+}: {
+  transaction: Transaction;
+  className?: string;
+}) {
   const deposit = transaction.type === "deposit";
   return (
     <span

@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { Loader2, LogOut, UserRound, WalletCards } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -24,22 +24,29 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { supabase } from "@/integrations/supabase/client";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { formatLongDate, initials } from "@/lib/bank/format";
 
 export const Route = createFileRoute("/_authenticated")({
+  // The session lives in the browser, so this section never renders on the server.
+  ssr: false,
+  beforeLoad: async () => {
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) throw redirect({ to: "/" });
+  },
   component: AuthenticatedLayout,
 });
 
 function AuthenticatedLayout() {
-  const { user, signOut } = useBank();
+  const { status, user, signOut } = useBank();
   const navigate = useNavigate();
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
-    if (!user) void navigate({ to: "/", replace: true });
-  }, [user, navigate]);
+    if (status === "signedOut") void navigate({ to: "/", replace: true });
+  }, [status, navigate]);
 
   if (!user) {
     return (
@@ -55,6 +62,7 @@ function AuthenticatedLayout() {
   async function confirmLogout() {
     setSigningOut(true);
     await signOut();
+    void navigate({ to: "/", replace: true });
     toast.success("Signed out", { description: "See you again soon." });
   }
 

@@ -6,7 +6,11 @@ import { formatMoney } from "@/lib/bank/format";
 import { Logo } from "./logo";
 
 const POINTS = [
-  { icon: Zap, title: "Instant deposits and withdrawals", text: "Move money in seconds, any time." },
+  {
+    icon: Zap,
+    title: "Instant deposits and withdrawals",
+    text: "Move money in seconds, any time.",
+  },
   { icon: LineChart, title: "Clear view of your money", text: "Monthly activity at a glance." },
   { icon: ShieldCheck, title: "Built to keep you safe", text: "Every action is confirmed by you." },
 ];
@@ -20,8 +24,8 @@ export function AuthShell({
 }: {
   title: string;
   subtitle: string;
-  /** Shown while the app runs without a backend. */
-  note: string;
+  /** Optional small notice under the form. */
+  note?: string;
   footer?: ReactNode;
   children: ReactNode;
 }) {
@@ -83,10 +87,12 @@ export function AuthShell({
 
           {footer && <div className="mt-6 text-center text-sm text-muted-foreground">{footer}</div>}
 
-          <p className="mt-8 flex items-start gap-2.5 rounded-xl border border-border bg-card/60 px-3.5 py-3 text-xs text-muted-foreground">
-            <Info className="mt-px size-3.5 shrink-0 text-primary-glow" />
-            <span>{note}</span>
-          </p>
+          {note && (
+            <p className="mt-8 flex items-start gap-2.5 rounded-xl border border-border bg-card/60 px-3.5 py-3 text-xs text-muted-foreground">
+              <Info className="mt-px size-3.5 shrink-0 text-primary-glow" />
+              <span>{note}</span>
+            </p>
+          )}
         </div>
       </main>
     </div>

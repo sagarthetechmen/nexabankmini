@@ -31,6 +31,7 @@ function ForgotPasswordPage() {
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<ForgotPasswordValues>({
     resolver: zodResolver(forgotPasswordSchema),
@@ -38,8 +39,14 @@ function ForgotPasswordPage() {
   });
 
   async function onSubmit(values: ForgotPasswordValues) {
-    await requestPasswordReset(values.email);
-    setSentTo(values.email.trim());
+    try {
+      await requestPasswordReset(values.email);
+      setSentTo(values.email.trim());
+    } catch (cause) {
+      setError("email", {
+        message: cause instanceof Error ? cause.message : "We couldn't send the reset link.",
+      });
+    }
   }
 
   const backLink = (
@@ -60,7 +67,6 @@ function ForgotPasswordPage() {
           ? "Follow the link in the email to choose a new password."
           : "Enter your email and we'll send you a link to reset it."
       }
-      note="Preview mode: reset emails are not sent yet. They start once accounts are connected."
       footer={backLink}
     >
       {sentTo ? (

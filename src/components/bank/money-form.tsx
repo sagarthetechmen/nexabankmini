@@ -14,6 +14,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -25,13 +32,21 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { DEPOSIT_METHODS, QUICK_AMOUNTS, WITHDRAWAL_METHODS } from "@/lib/bank/config";
 import { CURRENCY_SYMBOL, formatMoney, maskAccountNumber } from "@/lib/bank/format";
-import { parseAmount, validateAmount, validateWithdrawal } from "@/lib/bank/logic";
+import {
+  BankError,
+  parseAmount,
+  validateAmount,
+  validatePin,
+  validateWithdrawal,
+} from "@/lib/bank/logic";
 import type { Transaction, TransactionType } from "@/lib/bank/types";
 import { cn } from "@/lib/utils";
 
 import { useBank } from "./bank-provider";
 import { FormField } from "./form-field";
 import { PageHeader } from "./page-header";
+import { PinForm } from "./pin-form";
+import { PinInput } from "./pin-input";
 import { TypeIcon } from "./transaction-bits";
 
 const COPY = {
@@ -71,7 +86,7 @@ function SummaryRow({ label, value, strong }: { label: string; value: string; st
 }
 
 export function MoneyForm({ kind }: { kind: TransactionType }) {
-  const { account, deposit, withdraw } = useBank();
+  const { account, hasPin, deposit, withdraw } = useBank();
   const copy = COPY[kind];
   const methods = kind === "deposit" ? DEPOSIT_METHODS : WITHDRAWAL_METHODS;
 
@@ -80,6 +95,9 @@ export function MoneyForm({ kind }: { kind: TransactionType }) {
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [pinSetupOpen, setPinSetupOpen] = useState(false);
+  const [pin, setPin] = useState("");
+  const [pinError, setPinError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState<Transaction | null>(null);
 
@@ -110,15 +128,24 @@ export function MoneyForm({ kind }: { kind: TransactionType }) {
       setError(problem);
       return;
     }
-    setConfirmOpen(true);
+    setPin("");
+    setPinError(null);
+    if (hasPin) setConfirmOpen(true);
+    else setPinSetupOpen(true);
   }
 
   async function onConfirm() {
     if (amount === null) return;
+    const pinProblem = validatePin(pin);
+    if (pinProblem) {
+      setPinError("Enter your 4-digit transaction PIN.");
+      return;
+    }
+    setPinError(null);
     setSubmitting(true);
     try {
       const action = kind === "deposit" ? deposit : withdraw;
-      const transaction = await action({ amount, method, note });
+      const transaction = await action({ amount, method, note, pin });
       setReceipt(transaction);
       setAmountText("");
       setNote("");
@@ -126,9 +153,17 @@ export function MoneyForm({ kind }: { kind: TransactionType }) {
       toast.success(copy.done, {
         description: `${formatMoney(transaction.amount)} ${copy.verb} your account. Ref ${transaction.reference}`,
       });
+      setPin("");
     } catch (cause) {
-      setConfirmOpen(false);
       const message = cause instanceof Error ? cause.message : "Something went wrong.";
+      const code = cause instanceof BankError ? cause.code : undefined;
+      setPin("");
+      if (code === "wrong_pin" || code === "invalid_pin") {
+        // Stay on the confirmation so the customer can try the PIN again.
+        setPinError(message);
+        return;
+      }
+      setConfirmOpen(false);
       setError(message);
       toast.error("Transaction not completed", { description: message });
     } finally {
@@ -217,7 +252,7 @@ export function MoneyForm({ kind }: { kind: TransactionType }) {
             />
           </FormField>
 
-          <Button type="submit" size="lg" className="w-full" disabled={!account}>
+          <Button type="submit" size="lg" className="w-full" disabled={!account || hasPin === null}>
             {copy.submit}
             <ArrowRight />
           </Button>
@@ -242,7 +277,7 @@ export function MoneyForm({ kind }: { kind: TransactionType }) {
             </div>
             <p className="mt-4 flex items-start gap-2.5 rounded-xl bg-background/40 p-3 text-xs text-muted-foreground">
               <ShieldCheck className="mt-px size-4 shrink-0 text-success" />
-              You'll be asked to confirm before any money moves.
+              You'll confirm with your 4-digit transaction PIN before any money moves.
             </p>
           </section>
 
@@ -285,12 +320,24 @@ export function MoneyForm({ kind }: { kind: TransactionType }) {
               <SummaryRow label={copy.after} value={formatMoney(balanceAfter)} />
             </div>
           </div>
+          <FormField id="transaction-pin" label="Transaction PIN" error={pinError ?? undefined}>
+            <PinInput
+              id="transaction-pin"
+              value={pin}
+              disabled={submitting}
+              onValueChange={(value) => {
+                setPin(value);
+                if (pinError) setPinError(null);
+              }}
+              aria-invalid={pinError ? true : undefined}
+            />
+          </FormField>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={submitting} className="rounded-xl">
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
-              disabled={submitting}
+              disabled={submitting || pin.length !== 4}
               onClick={(event) => {
                 event.preventDefault();
                 void onConfirm();
@@ -302,6 +349,24 @@ export function MoneyForm({ kind }: { kind: TransactionType }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={pinSetupOpen} onOpenChange={setPinSetupOpen}>
+        <DialogContent className="rounded-2xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Create your transaction PIN</DialogTitle>
+            <DialogDescription>
+              Choose a 4-digit PIN. You'll enter it to confirm every deposit and withdrawal.
+            </DialogDescription>
+          </DialogHeader>
+          <PinForm
+            idPrefix="setup-pin"
+            onDone={() => {
+              setPinSetupOpen(false);
+              setConfirmOpen(true);
+            }}
+          />
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

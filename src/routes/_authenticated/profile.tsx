@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useBank } from "@/components/bank/bank-provider";
 import { FormField } from "@/components/bank/form-field";
 import { PageHeader } from "@/components/bank/page-header";
+import { PinForm } from "@/components/bank/pin-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatMonthYear, initials } from "@/lib/bank/format";
@@ -27,7 +28,7 @@ export const Route = createFileRoute("/_authenticated/profile")({
 });
 
 function ProfilePage() {
-  const { user, updateProfile } = useBank();
+  const { user, hasPin, updateProfile } = useBank();
   const {
     register,
     handleSubmit,
@@ -49,8 +50,10 @@ function ProfilePage() {
       await updateProfile(values);
       reset(values);
       toast.success("Profile updated", { description: "Your details have been saved." });
-    } catch {
-      toast.error("Couldn't save your profile", { description: "Please try again." });
+    } catch (cause) {
+      toast.error("Couldn't save your profile", {
+        description: cause instanceof Error ? cause.message : "Please try again.",
+      });
     }
   }
 
@@ -91,64 +94,82 @@ function ProfilePage() {
           </div>
         </section>
 
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="panel space-y-5 p-5 sm:p-7">
-          <div>
-            <h2 className="text-base font-semibold">Personal information</h2>
-            <p className="text-sm text-muted-foreground">
-              Keep your details up to date so we can reach you.
-            </p>
-          </div>
+        <div className="space-y-6">
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="panel space-y-5 p-5 sm:p-7">
+            <div>
+              <h2 className="text-base font-semibold">Personal information</h2>
+              <p className="text-sm text-muted-foreground">
+                Keep your details up to date so we can reach you.
+              </p>
+            </div>
 
-          <FormField id="fullName" label="Full name" error={errors.fullName?.message}>
-            <Input
-              id="fullName"
-              autoComplete="name"
-              aria-invalid={errors.fullName ? true : undefined}
-              {...register("fullName")}
-            />
-          </FormField>
-
-          <FormField id="email" label="Email" hint="Your email is used to sign in and can't be changed here.">
-            <Input id="email" type="email" value={user.email} readOnly disabled />
-          </FormField>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            <FormField id="phone" label="Phone" error={errors.phone?.message}>
+            <FormField id="fullName" label="Full name" error={errors.fullName?.message}>
               <Input
-                id="phone"
-                type="tel"
-                autoComplete="tel"
-                placeholder="+91 98765 43210"
-                aria-invalid={errors.phone ? true : undefined}
-                {...register("phone")}
+                id="fullName"
+                autoComplete="name"
+                aria-invalid={errors.fullName ? true : undefined}
+                {...register("fullName")}
               />
             </FormField>
-            <FormField id="city" label="City" error={errors.city?.message}>
-              <Input
-                id="city"
-                autoComplete="address-level2"
-                placeholder="Bengaluru"
-                aria-invalid={errors.city ? true : undefined}
-                {...register("city")}
-              />
-            </FormField>
-          </div>
 
-          <div className="flex flex-wrap justify-end gap-3 pt-1">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!isDirty || isSubmitting}
-              onClick={() => reset()}
+            <FormField
+              id="email"
+              label="Email"
+              hint="Your email is used to sign in and can't be changed here."
             >
-              Discard changes
-            </Button>
-            <Button type="submit" disabled={!isDirty || isSubmitting}>
-              {isSubmitting && <Loader2 className="animate-spin" />}
-              {isSubmitting ? "Saving…" : "Save changes"}
-            </Button>
-          </div>
-        </form>
+              <Input id="email" type="email" value={user.email} readOnly disabled />
+            </FormField>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <FormField id="phone" label="Phone" error={errors.phone?.message}>
+                <Input
+                  id="phone"
+                  type="tel"
+                  autoComplete="tel"
+                  placeholder="+91 98765 43210"
+                  aria-invalid={errors.phone ? true : undefined}
+                  {...register("phone")}
+                />
+              </FormField>
+              <FormField id="city" label="City" error={errors.city?.message}>
+                <Input
+                  id="city"
+                  autoComplete="address-level2"
+                  placeholder="Bengaluru"
+                  aria-invalid={errors.city ? true : undefined}
+                  {...register("city")}
+                />
+              </FormField>
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-3 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!isDirty || isSubmitting}
+                onClick={() => reset()}
+              >
+                Discard changes
+              </Button>
+              <Button type="submit" disabled={!isDirty || isSubmitting}>
+                {isSubmitting && <Loader2 className="animate-spin" />}
+                {isSubmitting ? "Saving…" : "Save changes"}
+              </Button>
+            </div>
+          </form>
+
+          <section className="panel space-y-5 p-5 sm:p-7">
+            <div>
+              <h2 className="text-base font-semibold">Transaction PIN</h2>
+              <p className="text-sm text-muted-foreground">
+                {hasPin
+                  ? "Your 4-digit PIN confirms every deposit and withdrawal. Enter your current PIN to change it."
+                  : "Create a 4-digit PIN. You'll enter it to confirm every deposit and withdrawal."}
+              </p>
+            </div>
+            <PinForm idPrefix="profile-pin" />
+          </section>
+        </div>
       </div>
     </>
   );

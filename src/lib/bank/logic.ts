@@ -2,7 +2,14 @@ import type { Account, MoveMoneyInput, Transaction, TransactionType } from "./ty
 
 /** The rules for moving money. Pure functions, so the same rules hold whatever stores the data. */
 
-export class BankError extends Error {}
+export class BankError extends Error {
+  /** Short machine-readable reason, e.g. "wrong_pin" or "insufficient_funds". */
+  readonly code: string | undefined;
+  constructor(message: string, code?: string) {
+    super(message);
+    this.code = code;
+  }
+}
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
@@ -23,6 +30,51 @@ export function validateAmount(amount: number | null): string | null {
 export function validateWithdrawal(balance: number, amount: number): string | null {
   if (amount > balance) return "This is more than your available balance.";
   return null;
+}
+
+/** A transaction PIN is exactly four digits. */
+export function validatePin(pin: string): string | null {
+  return /^\d{4}$/.test(pin) ? null : "Your PIN must be exactly 4 digits.";
+}
+
+/** Turns the reason the bank refused an action into the message the customer reads. */
+export function failureMessage(
+  code: string | undefined,
+  details: { attemptsLeft?: number | undefined; lockedUntil?: string | undefined } = {},
+  now: Date = new Date(),
+): string {
+  switch (code) {
+    case "insufficient_funds":
+      return "Insufficient funds. This is more than your available balance.";
+    case "wrong_pin": {
+      const left = details.attemptsLeft;
+      if (left === undefined) return "Incorrect PIN.";
+      return `Incorrect PIN. ${left} ${left === 1 ? "attempt" : "attempts"} left.`;
+    }
+    case "pin_locked": {
+      const until = details.lockedUntil ? new Date(details.lockedUntil).getTime() : NaN;
+      const minutes = Number.isFinite(until)
+        ? Math.max(1, Math.ceil((until - now.getTime()) / 60_000))
+        : 15;
+      return `Too many incorrect PINs. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
+    }
+    case "pin_not_set":
+      return "Create your transaction PIN first.";
+    case "pin_exists":
+      return "You already have a PIN. Enter your current PIN to change it.";
+    case "invalid_pin":
+      return "Your PIN must be exactly 4 digits.";
+    case "invalid_amount":
+      return "Enter a valid amount.";
+    case "account_inactive":
+      return "Your account isn't active, so money can't be moved right now.";
+    case "account_not_found":
+      return "We couldn't find your account. Please sign in again.";
+    case "balance_limit":
+      return "This deposit would take your balance over the account limit.";
+    default:
+      return "Something went wrong. Please try again.";
+  }
 }
 
 export function postTransaction(

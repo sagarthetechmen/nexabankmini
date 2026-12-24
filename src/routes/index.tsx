@@ -34,7 +34,7 @@ export const Route = createFileRoute("/")({
 });
 
 function LoginPage() {
-  const { user, signIn } = useBank();
+  const { status, signIn } = useBank();
   const navigate = useNavigate();
   const {
     register,
@@ -46,15 +46,17 @@ function LoginPage() {
   });
 
   useEffect(() => {
-    if (user) void navigate({ to: "/dashboard", replace: true });
-  }, [user, navigate]);
+    if (status === "signedIn") void navigate({ to: "/dashboard", replace: true });
+  }, [status, navigate]);
 
   async function onSubmit(values: LoginValues) {
     try {
       await signIn(values.email, values.password);
       toast.success("Welcome back", { description: "You're signed in to NEXBANK." });
-    } catch {
-      toast.error("Couldn't sign you in", { description: "Check your details and try again." });
+    } catch (cause) {
+      toast.error("Couldn't sign you in", {
+        description: cause instanceof Error ? cause.message : "Check your details and try again.",
+      });
     }
   }
 
@@ -62,7 +64,6 @@ function LoginPage() {
     <AuthShell
       title="Welcome back"
       subtitle="Sign in to manage your NEXBANK account."
-      note="Preview mode: any email and a password of 6 or more characters signs you in to a sample account."
       footer={
         <>
           New to NEXBANK?{" "}
